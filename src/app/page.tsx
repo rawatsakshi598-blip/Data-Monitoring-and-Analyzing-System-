@@ -22,6 +22,11 @@ import {
   Code,
   ListChecks,
   CheckCircle2,
+  FlaskConical,
+  FileCheck,
+  Network,
+  AlertTriangle,
+  BookOpen,
 } from 'lucide-react'
 import { useAppStore, type ViewType } from '@/lib/store'
 import { Sidebar } from '@/components/dq/sidebar'
@@ -47,6 +52,13 @@ const Forecasting = React.lazy(() => import('@/components/dq/forecasting'))
 const SQLPlayground = React.lazy(() => import('@/components/dq/sql-playground'))
 const Checks = React.lazy(() => import('@/components/dq/checks'))
 const FixedDatasets = React.lazy(() => import('@/components/dq/fixed-datasets'))
+const StatisticalTests = React.lazy(() => import('@/components/dq/statistical-tests'))
+const ComplianceView = React.lazy(() => import('@/components/dq/compliance'))
+const DataContracts = React.lazy(() => import('@/components/dq/data-contracts'))
+const Lineage = React.lazy(() => import('@/components/dq/lineage'))
+const Anomalies = React.lazy(() => import('@/components/dq/anomalies'))
+const DatasetsView = React.lazy(() => import('@/components/dq/datasets'))
+const Glossary = React.lazy(() => import('@/components/dq/governance'))
 
 const viewConfig: Record<ViewType, { label: string; icon: React.ReactNode }> = {
   overview: { label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -68,6 +80,13 @@ const viewConfig: Record<ViewType, { label: string; icon: React.ReactNode }> = {
   'sql-playground': { label: 'SQL Playground', icon: <Code className="h-4 w-4" /> },
   'auto-fix': { label: 'Auto-Fix Approval', icon: <Wrench className="h-4 w-4" /> },
   'fixed-datasets': { label: 'Fixed Datasets', icon: <CheckCircle2 className="h-4 w-4" /> },
+  datasets: { label: 'Datasets', icon: <Database className="h-4 w-4" /> },
+  statistical: { label: 'Statistical Tests', icon: <FlaskConical className="h-4 w-4" /> },
+  compliance: { label: 'Compliance', icon: <ShieldCheck className="h-4 w-4" /> },
+  contracts: { label: 'Data Contracts', icon: <FileCheck className="h-4 w-4" /> },
+  lineage: { label: 'Lineage', icon: <Network className="h-4 w-4" /> },
+  anomalies: { label: 'Anomalies', icon: <AlertTriangle className="h-4 w-4" /> },
+  glossary: { label: 'Glossary', icon: <BookOpen className="h-4 w-4" /> },
 }
 
 function ViewRenderer({ view }: { view: ViewType }) {
@@ -110,6 +129,20 @@ function ViewRenderer({ view }: { view: ViewType }) {
       return <AutoFix />
     case 'fixed-datasets':
       return <FixedDatasets />
+    case 'datasets':
+      return <DatasetsView />
+    case 'statistical':
+      return <StatisticalTests />
+    case 'compliance':
+      return <ComplianceView />
+    case 'contracts':
+      return <DataContracts />
+    case 'lineage':
+      return <Lineage />
+    case 'anomalies':
+      return <Anomalies />
+    case 'glossary':
+      return <Glossary />
     default:
       return <Overview />
   }

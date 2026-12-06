@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
+import { capitalize, cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 // ── Types ──
@@ -58,7 +58,7 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <Badge variant="outline" className={cn('gap-1 text-[11px]', c.className)}>
       {c.icon}
-      {status.charAt(0).toUpperCase() + status.slice(1)}
+      {capitalize(status)}
     </Badge>
   )
 }

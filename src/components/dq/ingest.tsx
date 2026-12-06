@@ -739,7 +739,7 @@ export default function Ingest() {
                           onClick={handleUpload}
                           disabled={
                             !tableName.trim() ||
-                            uploadState === 'uploading'
+                            (uploadState as string) === 'uploading'
                           }
                           className="bg-emerald-600 hover:bg-emerald-700 text-white"
                         >

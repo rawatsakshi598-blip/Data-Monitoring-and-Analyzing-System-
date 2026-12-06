@@ -56,3 +56,29 @@ Stage Summary:
 - Single schema source of truth (Python init_db), no Node SQLite layer remains
 - Repo hygiene: no pid/bak/junk files tracked; start scripts consolidated and location-independent
 - All backend tests green; frontend build verified
+
+---
+Task ID: 3
+Agent: Main
+Task: Full runtime verification and fix — make every part of the app actually run
+
+Work Log:
+- Started backend (3001) + frontend (3000), swept all 79 backend endpoints via openapi.json with real DB ids
+- Fixed /api/ai/generate-rule 500 — index.py imported non-existent `RuleGenerator` class; now uses module-level `generate()` (matching the other call site)
+- Added `require_fields()` validation to 9 create endpoints (services, rules, tags, glossary, datasets, connectors, schedules, contracts, pipelines) — missing payloads now return 400 instead of 500 (or silently creating garbage rows); cleaned 5 leftover empty-name Service rows from the seed DB
+- Fixed NaN/inf JSON crash in `_sanitize_for_json` — tables with empty numeric cells made GET /api/table-data (and every other pandas-backed endpoint) return empty-body 500; non-finite floats now serialize as null. One fix covers table-data, EDA, statistical, copilot, etc.
+- Created 4 missing Next.js proxy routes the frontend fetches but that didn't exist: /api/statistical/run (POST), /api/statistical/results/[tableId] (GET), /api/ai/generate-rule (POST), /api/connectors/[id]/test (POST)
+- Fixed statistical contract mismatch: frontend sends {tableName, columns[], groupColumn, confidenceLevel}; backend now accepts tableName (resolves name→canonical Table UUID), merges flat fields into config, and results endpoint resolves name→id too
+- Added 3 missing statistical tests to statistical/tests.py (paired_t_test, correlation→pearson/spearman dispatch, levene) + config normalization (columns[]→column/column1/column2, groupColumn→group_column, confidenceLevel→alpha) — all 8 frontend-selectable tests now run; verified against a freshly ingested CSV via the frontend proxy
+- Fixed Scheduler view client-side crash (TypeError reading 'charAt' — seeded schedule rows have no status field) + same latent crash in alerts, auto-fix, connectors, data-contracts, forecasting (trend/degradation_risk), pipeline-builder: shared `capitalize()` helper in lib/utils.ts, 8 call sites fixed
+- Fixed Data Contracts view crash (TypeError reading 'length'/'filter') — backend contract rows omit fields/validations arrays; normalizeContract() applied at fetch/create boundaries
+- Wired 7 orphaned view components into the UI (they existed but nothing imported them): Statistical Tests, Compliance, Data Contracts, Lineage, Glossary (governance.tsx), Anomalies, Datasets — extended ViewType, page.tsx lazy imports/viewConfig/ViewRenderer, sidebar nav incl. new GOVERNANCE section
+- Fixed 4 TypeScript errors surfaced by tsc --noEmit (datasets Progress null, ingest narrowing, quality.tsx unknown-ReactNode guards + casts, rules.tsx null arg); `npx tsc --noEmit` is now clean
+- Updated 2 stale tests that asserted the old buggy behavior (schedule missing name → 500, pipeline empty name → 200) to expect 400
+- Verified end-to-end: backend flows 51/51 (ingest → profile → rules → run-check → EDA → ml-readiness → forecast → transforms → copilot → AI endpoints → SQL → governance CRUD → cleanup); pytest 662/662; production build compiles; browser click-through of ALL 26 views with per-view error isolation = 0 client errors
+
+Stage Summary:
+- Every backend endpoint returns correct responses (no 500s; validation where payloads are missing)
+- Every frontend view is reachable in the sidebar and renders without client-side crashes
+- Statistical tests work end-to-end from the UI with the frontend's payload contract
+- Full battery green: flows 51/51, pytest 662/662, tsc clean, 26/26 views error-free in browser

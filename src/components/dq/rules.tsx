@@ -470,7 +470,7 @@ export default function RulesView() {
                       <TableCell>{getSeverityBadge(rule.severity)}</TableCell>
                       <TableCell>
                         <span className="text-sm text-muted-foreground">
-                          {getDatasetName(rule.datasetId)}
+                          {getDatasetName(rule.datasetId ?? '')}
                         </span>
                       </TableCell>
                       <TableCell>{formatSchedule(rule.schedule)}</TableCell>

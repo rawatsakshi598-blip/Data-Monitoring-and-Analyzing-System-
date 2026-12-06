@@ -494,10 +494,10 @@ class TestInputValidation:
     """Missing required fields, invalid types."""
 
     def test_schedule_missing_name(self):
-        """POST /api/schedules without name → 500 (NOT NULL constraint in DB)"""
+        """POST /api/schedules without name → 400 validation error (no DB crash)"""
         resp = client.post("/api/schedules", json={})
-        # Name is NOT NULL in schema, so empty body causes DB error → 500
-        assert resp.status_code in (200, 500)
+        # require_fields validation returns 400 before the DB insert
+        assert resp.status_code == 400
 
     def test_connector_missing_type(self):
         """POST /api/connectors without type → 500 (NOT NULL constraint in DB)"""
@@ -604,11 +604,11 @@ class TestEdgeCases:
     """Empty strings, very long names, special characters."""
 
     def test_pipeline_with_empty_name(self):
-        """POST /api/pipelines with empty name → should still create"""
+        """POST /api/pipelines with empty name → 400 (names are required, non-empty)"""
         resp = client.post("/api/pipelines", json={
             "name": "",
         })
-        assert resp.status_code == 200
+        assert resp.status_code == 400
 
     def test_pipeline_with_long_name(self):
         """POST /api/pipelines with very long name"""

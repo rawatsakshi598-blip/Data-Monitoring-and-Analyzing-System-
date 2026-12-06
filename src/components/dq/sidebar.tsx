@@ -29,6 +29,12 @@ import {
   TrendingUp,
   Code,
   CheckCircle2,
+  FlaskConical,
+  FileCheck,
+  Network,
+  AlertTriangle,
+  BookOpen,
+  Scale,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppStore, type ViewType } from '@/lib/store'
@@ -62,6 +68,7 @@ const categories: NavCategory[] = [
     items: [
       { label: 'Services', view: 'services', icon: <Database className="h-4 w-4" /> },
       { label: 'Tables', view: 'tables', icon: <Table2 className="h-4 w-4" /> },
+      { label: 'Datasets', view: 'datasets', icon: <Database className="h-4 w-4" /> },
     ],
   },
   {
@@ -73,6 +80,7 @@ const categories: NavCategory[] = [
       { label: 'Checks', view: 'checks', icon: <ListChecks className="h-4 w-4" /> },
       { label: 'Auto-Fix', view: 'auto-fix', icon: <Wrench className="h-4 w-4" /> },
       { label: 'Fixed Datasets', view: 'fixed-datasets', icon: <CheckCircle2 className="h-4 w-4" /> },
+      { label: 'Anomalies', view: 'anomalies', icon: <AlertTriangle className="h-4 w-4" /> },
     ],
   },
   {
@@ -101,7 +109,19 @@ const categories: NavCategory[] = [
     icon: <BarChart3 className="h-3.5 w-3.5" />,
     items: [
       { label: 'Forecasting', view: 'forecasting', icon: <TrendingUp className="h-4 w-4" /> },
+      { label: 'Statistical Tests', view: 'statistical', icon: <FlaskConical className="h-4 w-4" /> },
       { label: 'SQL Playground', view: 'sql-playground', icon: <Code className="h-4 w-4" /> },
+    ],
+  },
+  {
+    id: 'governance',
+    label: 'Governance',
+    icon: <Scale className="h-3.5 w-3.5" />,
+    items: [
+      { label: 'Compliance', view: 'compliance', icon: <ShieldCheck className="h-4 w-4" /> },
+      { label: 'Data Contracts', view: 'contracts', icon: <FileCheck className="h-4 w-4" /> },
+      { label: 'Lineage', view: 'lineage', icon: <Network className="h-4 w-4" /> },
+      { label: 'Glossary', view: 'glossary', icon: <BookOpen className="h-4 w-4" /> },
     ],
   },
   {

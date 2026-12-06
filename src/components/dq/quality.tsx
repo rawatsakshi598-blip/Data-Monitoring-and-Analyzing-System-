@@ -421,32 +421,32 @@ function AIReportPanel({ datasets }: { datasets: Dataset[] }) {
                 <Badge variant="secondary">{String(report.passed)}/{String(report.total)} passed</Badge>
               )}
             </div>
-            {report.summary && (
+            {report.summary ? (
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">Summary</h4>
                 <p className="text-sm text-slate-600">{String(report.summary)}</p>
               </div>
-            )}
-            {report.diagnosis && (
+            ) : null}
+            {report.diagnosis ? (
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">Diagnosis</h4>
                 <p className="text-sm text-slate-600 whitespace-pre-line">{String(report.diagnosis)}</p>
               </div>
-            )}
-            {report.action_plan && (
+            ) : null}
+            {report.action_plan ? (
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">Action Plan</h4>
                 <p className="text-sm text-slate-600 whitespace-pre-line">{String(report.action_plan)}</p>
               </div>
-            )}
-            {report.fix_code && (
+            ) : null}
+            {report.fix_code ? (
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">Suggested Fix</h4>
                 <pre className="bg-slate-900 text-slate-100 rounded-lg p-3 text-xs font-mono overflow-x-auto">
                   {String(report.fix_code)}
                 </pre>
               </div>
-            )}
+            ) : null}
           </div>
         )}
       </CardContent>
@@ -542,10 +542,10 @@ function AIFixPanel({ rules }: { rules: QualityRule[] }) {
             <div className="flex items-center gap-2">
               <Badge variant="outline">{String(fix.generationMethod || 'generated')}</Badge>
             </div>
-            {fix.explanation && (
+            {fix.explanation ? (
               <p className="text-sm text-slate-600">{String(fix.explanation)}</p>
-            )}
-            {fix.fix_code && (
+            ) : null}
+            {fix.fix_code ? (
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-semibold text-slate-700">Fix Code</span>
@@ -564,7 +564,7 @@ function AIFixPanel({ rules }: { rules: QualityRule[] }) {
                   {String(fix.fix_code)}
                 </pre>
               </div>
-            )}
+            ) : null}
           </div>
         )}
       </CardContent>
@@ -883,13 +883,13 @@ export default function Quality() {
                           {new Date(check.createdAt).toLocaleString()}
                         </TableCell>
                         <TableCell className="font-medium max-w-[150px] truncate">
-                          {(check as Record<string, unknown> & typeof check).rule
-                            ? String(((check as Record<string, unknown>).rule as Record<string, unknown>).name ?? '')
+                          {(check as unknown as Record<string, unknown> & typeof check).rule
+                            ? String(((check as unknown as Record<string, unknown>).rule as Record<string, unknown>).name ?? '')
                             : check.ruleId?.slice(0, 8)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {(check as Record<string, unknown> & typeof check).dataset
-                            ? String(((check as Record<string, unknown>).dataset as Record<string, unknown>).name ?? '')
+                          {(check as unknown as Record<string, unknown> & typeof check).dataset
+                            ? String(((check as unknown as Record<string, unknown>).dataset as Record<string, unknown>).name ?? '')
                             : getDatasetName(check.datasetId)}
                         </TableCell>
                         <TableCell>{getStatusBadge(check.status)}</TableCell>

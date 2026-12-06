@@ -20,6 +20,13 @@ export type ViewType =
   | 'forecasting'
   | 'sql-playground'
   | 'fixed-datasets'
+  | 'datasets'
+  | 'statistical'
+  | 'compliance'
+  | 'contracts'
+  | 'lineage'
+  | 'anomalies'
+  | 'glossary'
 
 interface AppState {
   currentView: ViewType
@@ -40,6 +47,8 @@ export const useAppStore = create<AppState>((set) => ({
 export interface Dataset {
   id: string
   name: string
+  /** Present when the dataset is linked to a Table row (optional). */
+  tableId?: string
   description: string | null
   type: string
   connectionInfo: string | null

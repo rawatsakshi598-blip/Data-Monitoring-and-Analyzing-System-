@@ -12,14 +12,38 @@ class StatisticalTestsEngine:
     """Perform statistical hypothesis tests on data."""
 
     def run_test(self, test_type: str, df: pd.DataFrame, config: dict) -> dict:
+        # Normalize config: accept frontend-style keys (columns[], groupColumn,
+        # confidenceLevel) as well as engine-style keys (column, column1, column2,
+        # group_column, alpha) so every UI test type maps onto the engine.
+        config = dict(config or {})
+        if config.get("group_column") is None and config.get("groupColumn") is not None:
+            config["group_column"] = config.get("groupColumn")
+        cols = config.get("columns")
+        if isinstance(cols, str) and cols.strip():
+            cols = [c.strip() for c in cols.split(",") if c.strip()]
+        if isinstance(cols, list) and cols:
+            config.setdefault("column", cols[0])
+            config.setdefault("column1", cols[0])
+            if len(cols) > 1:
+                config.setdefault("column2", cols[1])
+        cl = config.get("confidenceLevel")
+        if cl is not None and config.get("alpha") is None:
+            try:
+                config["alpha"] = 1 - float(cl) / 100.0
+            except (TypeError, ValueError):
+                pass
+
         test_map = {
             "t_test": self._t_test,
+            "paired_t_test": self._paired_t_test,
             "chi_square": self._chi_square,
             "anova": self._anova,
             "ks_test": self._ks_test,
             "mann_whitney": self._mann_whitney,
             "pearson": self._pearson,
             "spearman": self._spearman,
+            "correlation": self._correlation,
+            "levene": self._levene,
             "normality": self._normality_test,
         }
 
@@ -196,6 +220,58 @@ class StatisticalTestsEngine:
             "is_normal": p_value > alpha, "alpha": alpha,
             "skewness": round(float(data.skew()), 4), "kurtosis": round(float(data.kurtosis()), 4),
             "conclusion": f"Data {'is' if p_value > alpha else 'is not'} normally distributed (p={p_value:.4f})",
+        }
+
+    def _paired_t_test(self, df, config):
+        from scipy import stats
+        col1 = config.get("column1", config.get("column", ""))
+        col2 = config.get("column2", "")
+        alpha = config.get("alpha", 0.05)
+        if not col1 or not col2 or col1 not in df.columns or col2 not in df.columns:
+            return {"success": False, "error": "Provide two existing numeric columns (column1, column2)"}
+        a = pd.to_numeric(df[col1], errors="coerce").dropna()
+        b = pd.to_numeric(df[col2], errors="coerce").dropna()
+        n = min(len(a), len(b))
+        if n < 2:
+            return {"success": False, "error": "Not enough paired observations (need at least 2 rows)"}
+        stat, p_value = stats.ttest_rel(a.iloc[:n], b.iloc[:n])
+        return {
+            "success": True, "test_type": "paired_t_test",
+            "statistic": round(float(stat), 6), "p_value": round(float(p_value), 6),
+            "significant": p_value < alpha, "alpha": alpha,
+            "n": int(n),
+            "mean1": round(float(a.mean()), 4), "mean2": round(float(b.mean()), 4),
+            "conclusion": f"Paired means are {'significantly' if p_value < alpha else 'not significantly'} different (p={p_value:.4f})",
+        }
+
+    def _correlation(self, df, config):
+        """Correlation test — dispatches to Pearson (default) or Spearman."""
+        method = str(config.get("method", "pearson")).lower()
+        if method == "spearman":
+            return self._spearman(df, config)
+        return self._pearson(df, config)
+
+    def _levene(self, df, config):
+        from scipy import stats
+        group_column = config.get("group_column", "")
+        value_col = config.get("column", "")
+        alpha = config.get("alpha", 0.05)
+        if not group_column or not value_col or group_column not in df.columns or value_col not in df.columns:
+            return {"success": False, "error": "Provide an existing value column and group column"}
+        groups = []
+        for _, g in df.groupby(group_column):
+            vals = pd.to_numeric(g[value_col], errors="coerce").dropna()
+            if len(vals) > 0:
+                groups.append(vals)
+        if len(groups) < 2:
+            return {"success": False, "error": "Need at least 2 groups with numeric values"}
+        stat, p_value = stats.levene(*groups)
+        return {
+            "success": True, "test_type": "levene",
+            "statistic": round(float(stat), 6), "p_value": round(float(p_value), 6),
+            "significant": p_value < alpha, "alpha": alpha,
+            "groups": len(groups),
+            "conclusion": f"Variances are {'significantly' if p_value < alpha else 'not significantly'} different (p={p_value:.4f})",
         }
 
 

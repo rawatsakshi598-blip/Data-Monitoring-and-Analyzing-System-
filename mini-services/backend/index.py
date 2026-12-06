@@ -12,6 +12,7 @@ import re
 import uuid
 import os
 import io
+import math
 import time
 import numpy as np
 from datetime import datetime, timedelta
@@ -74,6 +75,17 @@ DATAGUARD_SYSTEM_TABLES = frozenset(
 )
 
 
+def require_fields(body: dict, *fields):
+    """Return a 400 JSONResponse if any required field is missing or empty."""
+    missing = [f for f in fields if not (body or {}).get(f)]
+    if missing:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Missing required field(s): " + ", ".join(missing)},
+        )
+    return None
+
+
 def gen_id():
     return uuid.uuid4().hex
 
@@ -114,8 +126,10 @@ def _sanitize_for_json(obj):
         return [_sanitize_for_json(v) for v in obj]
     elif isinstance(obj, (np.integer,)):
         return int(obj)
-    elif isinstance(obj, (np.floating,)):
-        return float(obj)
+    elif isinstance(obj, (np.floating, float)):
+        f = float(obj)
+        # NaN/inf are not valid JSON (allow_nan=False in JSONResponse) -> null
+        return f if math.isfinite(f) else None
     elif isinstance(obj, (np.bool_,)):
         return bool(obj)
     elif isinstance(obj, np.ndarray):
@@ -868,6 +882,10 @@ async def list_services():
 async def create_service(request: Request):
     try:
         body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
+        body = await request.json()
         now = now_iso()
         sid = gen_id()
         async with get_db() as db:
@@ -1312,6 +1330,10 @@ async def list_rules(datasetId: Optional[str] = None, enabled: Optional[str] = N
 @app.post("/api/rules")
 async def create_rule(request: Request):
     try:
+        body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
         body = await request.json()
         now = now_iso()
         rid = gen_id()
@@ -1911,6 +1933,10 @@ async def list_tags():
 async def create_tag(request: Request):
     try:
         body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
+        body = await request.json()
         tid = gen_id()
         now = now_iso()
         async with get_db() as db:
@@ -1945,6 +1971,10 @@ async def list_glossary():
 @app.post("/api/glossary")
 async def create_glossary(request: Request):
     try:
+        body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
         body = await request.json()
         gid = gen_id()
         now = now_iso()
@@ -2197,6 +2227,10 @@ async def list_datasets():
 @app.post("/api/datasets")
 async def create_dataset(request: Request):
     try:
+        body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
         body = await request.json()
         now = now_iso()
         did = gen_id()
@@ -2984,10 +3018,9 @@ async def ai_generate_rule(request: Request):
         body = await request.json()
         prompt = body.get("prompt", "")
         dataset_id = body.get("datasetId")
-        from llm.rule_generator import RuleGenerator
+        from llm.rule_generator import generate as generate_rule
 
-        gen = RuleGenerator()
-        rule = gen.generate(prompt, dataset_id)
+        rule = generate_rule(prompt, dataset_id)
         return {"success": True, "rule": rule}
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
@@ -3864,6 +3897,10 @@ async def list_pipelines(tableId: Optional[str] = None):
 @app.post("/api/pipelines")
 async def create_pipeline(request: Request):
     try:
+        body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
         body = await request.json()
         now = now_iso()
         pid = gen_id()
@@ -4988,6 +5025,10 @@ async def list_connectors():
 async def create_connector(request: Request):
     try:
         body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
+        body = await request.json()
         now = now_iso()
         cid = gen_id()
         connector_type = body.get("type", "postgresql")
@@ -5261,6 +5302,10 @@ async def list_schedules():
 @app.post("/api/schedules")
 async def create_schedule(request: Request):
     try:
+        body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
         body = await request.json()
         now = now_iso()
         sid = gen_id()
@@ -5916,11 +5961,34 @@ async def list_statistical_tests(
 async def run_statistical_test(request: Request):
     try:
         body = await request.json()
-        table_id = body.get("tableId")
+        # Frontend sends tableName; API also accepts tableId — resolve to canonical id
+        table_ref = body.get("tableId") or body.get("tableName")
         test_type = body.get("testType", "generic")
         config = body.get("config", {})
-        if not table_id:
-            return JSONResponse(status_code=400, content={"error": "tableId required"})
+        if not isinstance(config, dict):
+            config = {}
+        # Merge flat fields the frontend sends alongside testType/tableName
+        for _k in ("columns", "groupColumn", "confidenceLevel", "sampleSize"):
+            if body.get(_k) is not None:
+                config[_k] = body.get(_k)
+        if not table_ref:
+            return JSONResponse(status_code=400, content={"error": "tableId or tableName required"})
+
+        # Resolve a table NAME to its canonical UUID (data files are keyed by id)
+        table_id = table_ref
+        try:
+            async with get_db() as db:
+                _t = await query_one(
+                    db, 'SELECT id FROM "Table" WHERE id=?', (table_ref,)
+                )
+                if not _t:
+                    _t = await query_one(
+                        db, 'SELECT id FROM "Table" WHERE name=? LIMIT 1', (table_ref,)
+                    )
+                if _t:
+                    table_id = _t["id"]
+        except Exception:
+            pass
 
         df = load_dataframe(table_id)
         if df is None:
@@ -5988,11 +6056,20 @@ async def run_statistical_test(request: Request):
 @app.get("/api/statistical/results/{tableId}")
 async def get_statistical_results(tableId: str, limit: int = 20):
     try:
+        # tableId may be a canonical UUID or a table NAME — resolve to UUID
+        resolved = tableId
         async with get_db() as db:
+            _t = await query_one(db, 'SELECT id FROM "Table" WHERE id=?', (tableId,))
+            if not _t:
+                _t = await query_one(
+                    db, 'SELECT id FROM "Table" WHERE name=? LIMIT 1', (tableId,)
+                )
+            if _t:
+                resolved = _t["id"]
             rows = await query_all(
                 db,
                 "SELECT * FROM StatisticalTest WHERE tableId=? ORDER BY createdAt DESC LIMIT ?",
-                (tableId, limit),
+                (resolved, limit),
             )
             for r in rows:
                 if isinstance(r.get("config"), str):
@@ -6036,6 +6113,10 @@ async def list_contracts():
 @app.post("/api/contracts")
 async def create_contract(request: Request):
     try:
+        body = await request.json()
+        invalid = require_fields(body, "name")
+        if invalid:
+            return invalid
         body = await request.json()
         now = now_iso()
         cid = gen_id()

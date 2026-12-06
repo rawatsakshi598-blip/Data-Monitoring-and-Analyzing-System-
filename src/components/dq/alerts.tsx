@@ -14,6 +14,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { capitalize } from '@/lib/utils'
 
 interface Alert {
   id: string
@@ -134,7 +135,7 @@ export default function Alerts() {
               size="sm"
               onClick={() => setStatusFilter(s)}
             >
-              {s.charAt(0).toUpperCase() + s.slice(1)}
+              {capitalize(s)}
             </Button>
           ))}
         </div>

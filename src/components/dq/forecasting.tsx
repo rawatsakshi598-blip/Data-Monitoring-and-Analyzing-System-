@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { capitalize } from '@/lib/utils'
 
 interface TableOption {
   id: string
@@ -201,14 +202,14 @@ export default function ForecastingView() {
             />
             <MetricCard
               title="Trend Direction"
-              value={forecastData.trend.charAt(0).toUpperCase() + forecastData.trend.slice(1)}
+              value={capitalize(forecastData.trend)}
               icon={forecastData.trend === 'improving' ? ArrowUpRight : forecastData.trend === 'degrading' ? ArrowDownRight : Activity}
               color={forecastData.trend === 'improving' ? 'bg-emerald-50' : forecastData.trend === 'degrading' ? 'bg-red-50' : 'bg-slate-50'}
               iconColor={forecastData.trend === 'improving' ? 'text-emerald-600' : forecastData.trend === 'degrading' ? 'text-red-500' : 'text-slate-500'}
             />
             <MetricCard
               title="Degradation Risk"
-              value={forecastData.degradation_risk.charAt(0).toUpperCase() + forecastData.degradation_risk.slice(1)}
+              value={capitalize(forecastData.degradation_risk)}
               icon={AlertTriangle}
               color={
                 forecastData.degradation_risk === 'critical' ? 'bg-red-50' :

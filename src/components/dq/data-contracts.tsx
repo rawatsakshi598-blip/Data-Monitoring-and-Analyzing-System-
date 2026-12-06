@@ -19,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
-import { cn } from '@/lib/utils'
+import { capitalize, cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 // ── Types ──
@@ -66,7 +66,7 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <Badge variant="outline" className={cn('gap-1 text-[11px]', c.className)}>
       {c.icon}
-      {status.charAt(0).toUpperCase() + status.slice(1)}
+      {capitalize(status)}
     </Badge>
   )
 }
@@ -90,6 +90,15 @@ function ValidationBadge({ status }: { status: string }) {
 }
 
 // ── Main Component ──
+/** Backend contract rows may omit fields/validations arrays — normalize them. */
+function normalizeContract(c: Partial<DataContract> & Record<string, unknown>): DataContract {
+  return {
+    ...(c as DataContract),
+    fields: Array.isArray(c?.fields) ? (c.fields as DataContract['fields']) : [],
+    validations: Array.isArray(c?.validations) ? (c.validations as DataContract['validations']) : [],
+  }
+}
+
 export default function DataContracts() {
   const [contracts, setContracts] = useState<DataContract[]>([])
   const [loading, setLoading] = useState(true)
@@ -113,8 +122,9 @@ export default function DataContracts() {
       const res = await fetch('/api/contracts')
       if (res.ok) {
         const data = await res.json()
-        setContracts(Array.isArray(data) ? data : data?.contracts || [])
-        if (Array.isArray(data) && data.length > 0) setSelectedContract(data[0])
+        const list = (Array.isArray(data) ? data : data?.contracts || []).map(normalizeContract)
+        setContracts(list)
+        if (list.length > 0) setSelectedContract(list[0])
       } else {
         throw new Error('Failed')
       }
@@ -152,7 +162,7 @@ schema:
 
 quality:
   type: qualityChecks
-  checks:${contract.validations.map((v) => `\n    - rule: "${v.rule}"\n      status: ${v.status}`).join('') || '\n    - rule: "No validations defined"'}
+  checks:${(contract.validations ?? []).map((v) => `\n    - rule: "${v.rule}"\n      status: ${v.status}`).join('') || '\n    - rule: "No validations defined"'}
 `
   }
 
@@ -166,8 +176,9 @@ quality:
       })
       if (res.ok) {
         const data = await res.json()
-        setContracts((prev) => [data, ...prev])
-        setSelectedContract(data)
+        const created = normalizeContract(data)
+        setContracts((prev) => [created, ...prev])
+        setSelectedContract(created)
         toast.success('Contract created')
       } else {
         throw new Error('Failed')
@@ -226,9 +237,10 @@ quality:
     toast.success('YAML spec saved')
   }
 
-  const passCount = selectedContract?.validations.filter((v) => v.status === 'pass').length || 0
-  const failCount = selectedContract?.validations.filter((v) => v.status === 'fail').length || 0
-  const warnCount = selectedContract?.validations.filter((v) => v.status === 'warning').length || 0
+  const contractValidations = selectedContract?.validations ?? []
+  const passCount = contractValidations.filter((v) => v.status === 'pass').length || 0
+  const failCount = contractValidations.filter((v) => v.status === 'fail').length || 0
+  const warnCount = contractValidations.filter((v) => v.status === 'warning').length || 0
 
   if (loading) {
     return (
@@ -370,7 +382,7 @@ quality:
                   <p className="text-sm text-slate-600 mb-4">{selectedContract.description}</p>
 
                   {/* Validation Summary */}
-                  {selectedContract.validations.length > 0 && (
+                  {contractValidations.length > 0 && (
                     <div className="grid grid-cols-3 gap-3 mb-4">
                       <div className="rounded-lg bg-emerald-50 p-3 text-center">
                         <p className="text-lg font-bold text-emerald-700">{passCount}</p>
@@ -430,7 +442,7 @@ quality:
                     </TabsContent>
 
                     <TabsContent value="validations" className="space-y-2">
-                      {selectedContract.validations.length > 0 ? selectedContract.validations.map((v, i) => (
+                      {contractValidations.length > 0 ? contractValidations.map((v, i) => (
                         <div key={i} className={cn(
                           'flex items-center gap-3 rounded-lg border p-3',
                           v.status === 'pass' ? 'border-emerald-200' :

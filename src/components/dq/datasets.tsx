@@ -365,7 +365,7 @@ export default function DatasetsView() {
                         {safeFixed(dataset.qualityScore)}%
                       </span>
                     </div>
-                    <Progress value={dataset.qualityScore} className={`h-2 ${getScoreBarColor(dataset.qualityScore)}`} />
+                    <Progress value={dataset.qualityScore ?? 0} className={`h-2 ${getScoreBarColor(dataset.qualityScore ?? 0)}`} />
                   </div>
 
                   <Separator />
