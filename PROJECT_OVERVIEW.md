@@ -23,7 +23,7 @@
 15. [Known Issues & Technical Debt](#15-known-issues--technical-debt)
 16. [Environment Variables Reference](#16-environment-variables-reference)
 17. [Database Schema — Python Backend (27 Tables)](#17-database-schema--python-backend-27-tables)
-18. [Database Schema — Node.js schema.sql (15 Tables)](#18-database-schema--nodejs-schemasql-15-tables)
+18. [Database Schema — Legacy Node.js schema.sql (REMOVED)](#18-database-schema--nodejs-schemasql-15-tables)
 19. [Schema Mismatch Reference](#19-schema-mismatch-reference)
 20. [Startup Scripts Reference](#20-startup-scripts-reference)
 21. [LLM Integration Architecture](#21-llm-integration-architecture)
@@ -124,7 +124,7 @@
 | dnd-kit | latest | Drag-and-drop for pipeline builder |
 | framer-motion | latest | Animations |
 | Sonner | latest | Toast notifications |
-| better-sqlite3 | latest | **DEPRECATED** — still in `src/lib/db.ts` but should NOT be used in API routes |
+| ~~better-sqlite3~~ | — | **REMOVED** — no longer in `package.json`; Python backend owns all DB access |
 
 ### Backend
 | Technology | Version | Purpose |
@@ -198,7 +198,7 @@ npm run dev
 ./start.sh
 
 # Or individually
-./start_backend.sh    # Python backend on port 3001
+./start-backend.sh    # Python backend on port 3001
 ./start-frontend.sh   # Next.js on port 3000
 ```
 
@@ -231,12 +231,9 @@ LLM_MODEL=gpt-4o-mini
 ├── tailwind.config.ts                # Tailwind CSS config with shadcn/ui theme
 ├── tsconfig.json                     # TypeScript config
 │
-├── run_backend.py                    # Python wrapper to start uvicorn
 ├── start.sh                          # Start both backend + frontend
 ├── start-backend.sh                  # Start Python backend with venv
-├── start_backend.sh                  # Start Python backend directly
 ├── start-frontend.sh                 # Start Next.js with bun
-├── start_services.sh                 # Start both with PID tracking
 ├── supervisord.conf                  # Supervisord process manager config
 │
 ├── worklog.md                        # Agent work log
@@ -246,7 +243,6 @@ LLM_MODEL=gpt-4o-mini
 ├── dev.log                           # Development log
 │
 ├── db/                               # Database directory
-│   ├── schema.sql                    # Node.js schema (15 tables — used by better-sqlite3)
 │   ├── seed_databases.py             # Seeds cities.db, sales.db, hr.db, custom.db
 │   ├── custom.db                     # Main application database (created at runtime)
 │   ├── cities.db                     # SQL Playground: 3,530 cities (created by seed)
@@ -563,7 +559,6 @@ LLM_MODEL=gpt-4o-mini
 │   │
 │   └── lib/
 │       ├── store.ts                  # ★ Zustand store (ViewType, AppState, shared interfaces)
-│       ├── db.ts                     # ⚠️ better-sqlite3 connection (DEPRECATED — do not use in API routes)
 │       ├── seed.ts                   # Seed data for initial setup
 │       └── utils.ts                  # Utility functions (cn helper, etc.)
 │
@@ -588,7 +583,7 @@ The project has **TWO competing schema definitions** that can cause bugs:
 
 1. **Python Backend Schema** — Defined inline in `mini-services/backend/index.py` → `init_db()` function. Creates 27 tables. This is the ACTIVE schema used by the running application.
 
-2. **Node.js Schema** — Defined in `db/schema.sql`. Creates 15 tables. This is executed by `src/lib/db.ts` on Next.js startup using better-sqlite3. **This should NOT be running** since all operations must go through the Python backend.
+2. **Node.js Schema (REMOVED)** — The legacy `db/schema.sql` and its executor `src/lib/db.ts` have been **deleted**, along with `src/lib/seed.ts`. The Python backend's `init_db()` is now the single schema definition.
 
 **The Python backend's `init_db()` runs on every FastAPI startup and creates its tables with `CREATE TABLE IF NOT EXISTS`. Since it runs AFTER the Node.js schema (if both start), the Python schema takes precedence for any overlapping tables.**
 
@@ -1544,9 +1539,9 @@ cd db && python seed_databases.py
 
 1. **Monolithic index.py (2872 lines)** — Should be split into FastAPI routers for maintainability. Currently all 77+ endpoints are in one file.
 
-2. **Dual Schema Definitions** — Python `init_db()` creates 27 tables with different column names than Node.js `schema.sql` (15 tables). The Node.js schema is still executed by `src/lib/db.ts` on startup, which can conflict with the Python schema.
+2. ~~**Dual Schema Definitions**~~ — **RESOLVED:** the Node.js `schema.sql` and its executor `src/lib/db.ts` were removed; Python `init_db()` is the only schema.
 
-3. **better-sqlite3 in API Routes** — `src/lib/db.ts` still exists and uses better-sqlite3. Some API routes may still import it. All must use Python backend proxy pattern exclusively.
+3. ~~**better-sqlite3 in API Routes**~~ — **RESOLVED:** `src/lib/db.ts` / `src/lib/seed.ts` deleted, `better-sqlite3` removed from `package.json`. All routes use the Python backend proxy pattern exclusively.
 
 4. **Stale supervisord.conf** — References `DataMonitor` directory instead of `my-project`.
 
@@ -1608,7 +1603,7 @@ cd db && python seed_databases.py
 ### Next.js Frontend (`.env`)
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | `file:/home/z/my-project/db/custom.db` | Database URL (used by better-sqlite3) |
+| `DATABASE_URL` | `file:/home/z/my-project/db/custom.db` | Legacy Node seeder env var (seeder removed; kept for compatibility) |
 
 ---
 
@@ -1648,9 +1643,9 @@ These are created by `init_db()` in `mini-services/backend/index.py`:
 
 ---
 
-## 18. Database Schema — Node.js schema.sql (15 Tables)
+## 18. Database Schema — Legacy Node.js schema.sql (REMOVED)
 
-These are defined in `db/schema.sql` (used by `src/lib/db.ts` with better-sqlite3):
+The legacy Node.js schema `db/schema.sql` (15 tables) and its executor `src/lib/db.ts` have been **deleted**. The listing below is kept for historical reference only:
 
 | # | Table Name | Key Columns |
 |---|---|---|
@@ -1674,7 +1669,7 @@ These are defined in `db/schema.sql` (used by `src/lib/db.ts` with better-sqlite
 
 ## 19. Schema Mismatch Reference
 
-**CRITICAL:** The Python backend (`init_db()`) and Node.js (`schema.sql`) define different schemas for the same tables. Since the Python backend is the source of truth, the Node.js schema should NOT be used. However, `src/lib/db.ts` still runs `schema.sql` on startup.
+**Note:** The Python backend (`init_db()`) and the (now removed) Node.js `schema.sql` defined different schemas for the same tables. This conflict is fully resolved — only the Python schema remains.
 
 **Key Differences:**
 
@@ -1688,7 +1683,7 @@ These are defined in `db/schema.sql` (used by `src/lib/db.ts` with better-sqlite
 | Number of tables | 27 | 15 |
 | Extra tables (Python only) | ComplianceReport, TransformHistory, Pipeline, PipelineRun, AutoEDARport, MLReadinessScore, DataContract, ContractValidation, ScheduledJob, Connector, StatisticalTest, FixApproval, CopilotChat | — |
 
-**Recommendation:** Remove `src/lib/db.ts` schema execution, or reconcile both schemas. The Python backend's `init_db()` with `CREATE TABLE IF NOT EXISTS` will win on overlapping tables, but the Node.js schema may create `Table_entity` which nothing reads.
+**Resolution:** `src/lib/db.ts`, `src/lib/seed.ts` and `db/schema.sql` were all removed, so the conflicting Node.js schema (including `Table_entity`) no longer exists.
 
 ---
 
@@ -1698,10 +1693,8 @@ These are defined in `db/schema.sql` (used by `src/lib/db.ts` with better-sqlite
 |---|---|---|
 | `start.sh` | Starts both backend + frontend in parallel | Works |
 | `start-backend.sh` | Activates venv + runs uvicorn | Works |
-| `start_backend.sh` | Runs uvicorn directly (no venv) | May fail if deps not in system Python |
 | `start-frontend.sh` | `bun run dev` | Works if bun installed |
-| `start_services.sh` | Starts both with PID tracking | Works |
-| `run_backend.py` | Python wrapper for uvicorn | Works |
+| `start.sh` | Starts both with PID tracking (location-independent) | Works |
 | `supervisord.conf` | Manages both processes | Stale `DataMonitor` directory reference |
 
 ---
@@ -1960,8 +1953,6 @@ python -m pytest tests/ -v
 | ★★★☆☆ | `mini-services/backend/eda/auto_eda.py` | Auto EDA |
 | ★★★☆☆ | `mini-services/backend/ml_readiness/scorer.py` | ML readiness |
 | ★★★☆☆ | `mini-services/backend/statistical/tests.py` | Statistical tests |
-| ★★☆☆☆ | `db/schema.sql` | Node.js schema (conflicting) |
-| ★★☆☆☆ | `src/lib/db.ts` | better-sqlite3 (deprecated) |
 | ★☆☆☆☆ | `mini-services/backend/src/app/api/` | Legacy route stubs (not used) |
 
 ---

@@ -75,3 +75,10 @@ data/*.csv
 .vscode/
 *.swp
 *.swo
+# Runtime artifacts
+*.pid
+backend.pid
+frontend.pid
+
+# Runtime state
+data/schedules.json

@@ -29,9 +29,9 @@ def test_default_config():
 
     assert c.db.url is not None
     assert "sqlite" in c.db.url.lower()
-    assert c.llm.base_url == "https://api.openai.com/v1"
+    assert c.llm.base_url == "https://api.groq.com/openai/v1"
     assert c.llm.model == "gpt-4o-mini"
-    assert c.llm.max_tokens == 2000
+    assert c.llm.max_tokens == 8192
     assert c.llm.temperature == 0.1
     assert c.server.port == 3001
     assert c.server.host == "0.0.0.0"

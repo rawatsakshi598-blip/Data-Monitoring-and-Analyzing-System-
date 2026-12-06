@@ -262,6 +262,7 @@ def _llm_generate(
     user_prompt = RULE_USER.format(
         prompt=prompt,
         table_name=table_name or "unknown",
+        column_name=_detect_column(prompt, filtered_columns_info) or "not specified",
         columns=filtered_columns_info or "not available",
     )
 

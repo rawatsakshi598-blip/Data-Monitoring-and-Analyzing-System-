@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from fastapi.testclient import TestClient
 
-from index import app
+from index import app, DB_PATH
 from engine.rule_executor import save_dataframe
 import pandas as pd
 import numpy as np
@@ -271,7 +271,8 @@ class TestAutoEDA:
         resp = client.get(f"/api/auto-eda/{table_id}")
         assert resp.status_code == 200
         data = resp.json()
-        assert "overview" in data or "tableId" in data
+        # Frontend (auto-eda.tsx) reads columnProfiles/correlations from this payload
+        assert "columnProfiles" in data
 
 
 # ═══════════════════════════════════════════════
@@ -288,7 +289,10 @@ class TestAutoFix:
         """GET /api/auto-fix/pending → list pending fixes"""
         resp = client.get("/api/auto-fix/pending")
         assert resp.status_code == 200
-        assert isinstance(resp.json(), list)
+        # Backend wraps the list as {"fixes": [...]} (frontend handles both shapes)
+        data = resp.json()
+        fixes = data if isinstance(data, list) else data.get("fixes")
+        assert isinstance(fixes, list)
 
     def test_get_pending_fixes_with_table(self):
         """GET /api/auto-fix/pending?tableId=... → filtered list"""
@@ -603,18 +607,49 @@ class TestContracts:
 # ═══════════════════════════════════════════════
 
 class TestForecasting:
+    def _register_table(self, table_id: str, name: str):
+        """Insert a minimal Table row so forecast endpoints can resolve it."""
+        import sqlite3
+        con = sqlite3.connect(DB_PATH)
+        con.execute(
+            'INSERT OR REPLACE INTO "Table" (id, name, fullyQualifiedName, rowCount, columnCount) '
+            'VALUES (?, ?, ?, 20, 5)',
+            (table_id, name, f"test.{name}"),
+        )
+        con.commit()
+        con.close()
+
+    def _unregister_table(self, table_id: str):
+        import sqlite3
+        con = sqlite3.connect(DB_PATH)
+        con.execute('DELETE FROM "Table" WHERE id=?', (table_id,))
+        con.commit()
+        con.close()
+
     def test_forecast_insufficient_data(self):
-        """POST /api/forecast/{tableId} → likely 400 (no historical check data)"""
+        """POST /api/forecast/{tableId} → 200 with profile_estimate fallback (no check history)"""
         table_id, _ = _create_test_table("fore")
-        resp = client.post(f"/api/forecast/{table_id}", json={"periods": 7})
-        # Likely 400 since no historical check data exists
-        assert resp.status_code in (200, 400)
+        self._register_table(table_id, f"fore_{os.getpid()}")
+        try:
+            resp = client.post(f"/api/forecast/{table_id}", json={"periods": 7})
+            assert resp.status_code == 200
+            data = resp.json()
+            # No historical checks exist → profile-based estimate
+            assert data.get("source") == "profile_estimate" or "note" in data
+        finally:
+            self._unregister_table(table_id)
 
     def test_forecast_get(self):
         """GET /api/forecast/{tableId} → get forecast"""
         table_id, _ = _create_test_table("foreget")
-        resp = client.get(f"/api/forecast/{table_id}", params={"periods": 7})
-        assert resp.status_code in (200, 400)
+        self._register_table(table_id, f"foreget_{os.getpid()}")
+        try:
+            resp = client.get(f"/api/forecast/{table_id}", params={"periods": 7})
+            assert resp.status_code == 200
+            data = resp.json()
+            assert "source" in data or "note" in data
+        finally:
+            self._unregister_table(table_id)
 
 
 # ═══════════════════════════════════════════════
@@ -641,11 +676,29 @@ class TestSQL:
         assert resp.status_code == 403
 
     def test_select_from_table(self):
-        """POST /api/sql/query → SELECT from real table"""
-        resp = client.post("/api/sql/query", json={
-            "query": "SELECT COUNT(*) as cnt FROM Service"
-        })
-        assert resp.status_code == 200
+        """POST /api/sql/query → SELECT from a real (non-system) table"""
+        import sqlite3
+        scratch = f"sqlplayground_test_{os.getpid()}"
+        con = sqlite3.connect(DB_PATH)
+        con.execute(f"CREATE TABLE IF NOT EXISTS {scratch} (id INTEGER, status TEXT)")
+        con.execute(
+            f"INSERT INTO {scratch} (id, status) VALUES (1, 'active'), (2, 'inactive')"
+        )
+        con.commit()
+        con.close()
+        try:
+            resp = client.post("/api/sql/query", json={
+                "query": f"SELECT COUNT(*) as cnt FROM {scratch}"
+            })
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["success"] is True
+            assert data["rows"][0]["cnt"] == 2
+        finally:
+            con = sqlite3.connect(DB_PATH)
+            con.execute(f"DROP TABLE IF EXISTS {scratch}")
+            con.commit()
+            con.close()
 
 
 # ═══════════════════════════════════════════════

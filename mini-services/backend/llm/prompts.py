@@ -32,11 +32,14 @@ RULE_USER = """Generate a data quality rule for:
 
 Prompt: {prompt}
 Table: {table_name}
+Column: {column_name}
 Columns: {columns}
 
 Respond with ONLY valid JSON. No markdown. No code blocks. No explanation."""
 
 FIX_SYSTEM = """You are a data quality fix expert. Given a failed quality rule and its check result, suggest a Python/pandas fix.
+
+The fix code must operate on a pandas DataFrame named `df` that holds the table's data (e.g. `df['column'] = df['column'].fillna(0)`). Assume `df` is already loaded.
 
 Respond with ONLY valid JSON (no markdown, no code blocks, no explanation). Format:
 {
@@ -44,8 +47,10 @@ Respond with ONLY valid JSON (no markdown, no code blocks, no explanation). Form
   "explanation": "brief explanation of the fix"
 }"""
 
-FIX_USER = """Rule: {rule_name}
+FIX_USER = """Table: {table_name}
+Rule: {rule_name}
 Check Result: {check_result}
+Failed Records: {failures}
 
 Suggest a fix. Respond with ONLY valid JSON. No markdown."""
 

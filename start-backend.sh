@@ -1,8 +1,10 @@
 #!/bin/bash
-cd /home/z/my-project/mini-services/backend
-source venv/bin/activate
-exec python3 -c "
-import uvicorn
-from index import app
-uvicorn.run(app, host='0.0.0.0', port=3001, log_level='info')
-"
+# Start the Python FastAPI backend on port 3001 (only).
+set -e
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT/mini-services/backend"
+if [ -f venv/bin/activate ]; then
+  # shellcheck disable=SC1091
+  source venv/bin/activate
+fi
+exec python3 -m uvicorn index:app --host 0.0.0.0 --port 3001 --log-level info

@@ -426,7 +426,6 @@ dataguard/
 │   ├── hooks/                      # Custom React hooks
 │   └── lib/
 │       ├── store.ts                # Zustand global state
-│       ├── db.ts                   # better-sqlite3 connection
 │       └── utils.ts                # Shared utilities
 │
 ├── mini-services/backend/          # Python FastAPI backend
@@ -459,7 +458,6 @@ dataguard/
 │
 ├── db/
 │   ├── custom.db                   # Primary SQLite database
-│   └── schema.sql                  # Reference schema
 │
 ├── public/                         # Static assets
 ├── next.config.ts                  # Next.js configuration

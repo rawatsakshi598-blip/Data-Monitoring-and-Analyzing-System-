@@ -145,7 +145,7 @@ source ~/.bashrc
 # Install Git
 sudo apt install -y git
 
-# Install build tools (needed for better-sqlite3 native compilation)
+# Install build tools (needed for some native npm modules)
 sudo apt install -y build-essential python3-dev
 ```
 
@@ -211,7 +211,7 @@ The frontend has the following key dependencies:
 | `react` / `react-dom` 19 | UI library |
 | `tailwindcss` 4 | Utility-first CSS framework |
 | `recharts` | Chart components |
-| `better-sqlite3` | **LEGACY** — only used by `src/lib/seed.ts` (standalone seeder), NOT by API routes |
+| ~~`better-sqlite3`~~ | **REMOVED** — no longer a dependency; all DB access goes through the Python backend |
 | `xlsx` | Excel file parsing (client-side preview) |
 | `papaparse` | CSV parsing (client-side preview) |
 | `@radix-ui/*` | Radix UI primitives (used by shadcn/ui components) |
@@ -219,7 +219,7 @@ The frontend has the following key dependencies:
 | `framer-motion` | Animations |
 | `sonner` | Toast notifications |
 
-> **Note about better-sqlite3:** This package is still listed in `package.json` for the standalone `src/lib/seed.ts` seeder script. At runtime, ALL database access goes through the Python FastAPI backend. The `src/lib/db.ts` file that wraps better-sqlite3 is **NOT imported by any API route** — it is only used by `seed.ts`. If you encounter build issues with better-sqlite3's native module, you can safely skip it as it is not required for the application to run.
+> **Note about better-sqlite3:** This package has been **removed** from the project. The legacy `src/lib/db.ts` / `src/lib/seed.ts` seeder files were deleted — ALL database access goes through the Python FastAPI backend.
 
 #### Frontend Configuration
 
@@ -315,11 +315,11 @@ This project does **NOT** use Prisma. There are no Prisma migration commands to 
 
 #### Legacy Schema File
 
-There is a `db/schema.sql` file that was used in the old Node.js/better-sqlite3 architecture. This file is **NOT used** at runtime. The Python backend's inline schema in `init_db()` is the actual schema. You can safely ignore `db/schema.sql`.
+The old `db/schema.sql` (Node.js/better-sqlite3 architecture) has been **removed**. The Python backend's inline schema in `init_db()` is the single source of truth.
 
-#### The `src/lib/db.ts` File
+#### The Old `src/lib/db.ts` File (removed)
 
-The `src/lib/db.ts` file wraps better-sqlite3 and reads `db/schema.sql`. This file is **NOT imported by any API route** — it is only used by `src/lib/seed.ts` (a standalone seeder script). At runtime, all database access goes through the Python backend. Do NOT add imports of this file to any API route.
+`src/lib/db.ts` (a better-sqlite3 wrapper that executed `db/schema.sql`) and `src/lib/seed.ts` have been **deleted**. At runtime, all database access goes through the Python backend. Do NOT reintroduce better-sqlite3 imports in any API route.
 
 ---
 
@@ -353,10 +353,10 @@ Then open **http://localhost:3000** in your browser.
 ./start-frontend.sh   # Next.js on port 3000
 ```
 
-### Method 3: Using start_services.sh (with PID tracking)
+### Method 3: Using start.sh (starts both, with PID tracking)
 
 ```bash
-./start_services.sh
+./start.sh
 
 # This writes PID files for process management:
 #   backend.pid  — Python backend PID
@@ -383,7 +383,7 @@ supervisorctl status
 supervisorctl shutdown
 ```
 
-> **⚠️ Note:** The `supervisord.conf` file may have stale paths referencing `/DataMonitor/`. Update the paths to match your project directory before using it.
+> **Note:** `supervisord.conf` assumes the repo is cloned at `/home/z/my-project` (the documented convention). If your clone lives elsewhere, update the `command` and `directory` paths before use.
 
 ### Verify Both Services Are Running
 
@@ -416,7 +416,7 @@ If you see **"Backend unavailable — please ensure the Python backend is runnin
 ```bash
 # .env — DataGuard Frontend Configuration
 
-# Database URL (used by src/lib/db.ts for the standalone seeder only)
+# Database URL (legacy Node seeder was removed; Python backend uses its own SQLite path)
 DATABASE_URL="file:./db/custom.db"
 
 # Application
@@ -885,14 +885,14 @@ pip install networkx==3.3
 pip install python-multipart==0.0.9
 ```
 
-### Problem: better-sqlite3 Build Fails
+### Problem: Native npm Module Build Fails
 
-**Symptoms:** `npm install` fails on better-sqlite3 native compilation
+**Symptoms:** `npm install` fails compiling a native module
 
 **Solution:**
 
 ```bash
-# better-sqlite3 is only used by src/lib/seed.ts (standalone seeder)
+# better-sqlite3 was removed from the project; no native SQLite module is needed
 # It is NOT required for the application to run
 
 # Option 1: Install build tools
@@ -985,7 +985,6 @@ my-project/
 │   ├── cities.db                # SQL Playground (seed)
 │   ├── sales.db                 # SQL Playground (seed)
 │   ├── hr.db                    # SQL Playground (seed)
-│   ├── schema.sql               # LEGACY — not used at runtime
 │   └── seed_databases.py        # Seed playground databases
 │
 ├── data/                        # Uploaded DataFrames (auto-created)
@@ -1029,7 +1028,6 @@ my-project/
 │   ├── hooks/                   # Custom React hooks
 │   └── lib/
 │       ├── store.ts             # Zustand state management
-│       ├── db.ts                # ⚠️ LEGACY better-sqlite3 (not used in API routes)
 │       ├── seed.ts              # Standalone Node.js seeder
 │       └── utils.ts             # Utility functions
 │
@@ -1096,7 +1094,7 @@ await db.execute("""
 
 2. **Restart the Python backend** — `init_db()` runs on startup and creates the table
 
-3. **Do NOT add the table to `db/schema.sql`** — that file is legacy and not used at runtime
+3. **Do NOT create the table via Node.js** — the legacy `db/schema.sql` was removed; only the Python backend's `init_db()` defines schemas
 
 ### Running Tests
 
@@ -1167,7 +1165,7 @@ If you are migrating from an older version of DataGuard that used Prisma, here a
 | `bun run db:push` command | Does NOT exist — tables auto-created on startup |
 | Next.js API routes used Prisma client | Next.js API routes are pure proxies to Python backend |
 | Database operations in Next.js process | All DB operations in Python FastAPI backend |
-| `src/lib/db.ts` used at runtime | `src/lib/db.ts` is LEGACY — only for standalone seeder |
+| `src/lib/db.ts` used at runtime | `src/lib/db.ts` was **deleted** — all DB access goes through the Python backend |
 
 ### Migration Steps
 
@@ -1177,9 +1175,9 @@ If you are migrating from an older version of DataGuard that used Prisma, here a
    rm -rf prisma/
    ```
 
-2. **Update `src/lib/db.ts`** — This file can remain but should NOT be imported by any API route. It's only used by `src/lib/seed.ts`.
+2. **Do NOT use `src/lib/db.ts`** — this file has been deleted; never reintroduce a Node.js SQLite layer.
 
-3. **Ensure all API routes are pure proxies** — Check that every route in `src/app/api/` only does `fetch('http://localhost:3001/...')` and does NOT import `db` from `src/lib/db.ts`.
+3. **Ensure all API routes are pure proxies** — Check that every route in `src/app/api/` only does `fetch('http://localhost:3001/...')` and does NOT import any SQLite library.
 
 4. **Remove `db:push` from package.json scripts** — The command no longer exists.
 
@@ -1189,10 +1187,10 @@ If you are migrating from an older version of DataGuard that used Prisma, here a
 
 | File | What It References | Impact |
 |---|---|---|
-| `src/lib/db.ts` | better-sqlite3, schema.sql | Only used by seed.ts, not by API routes |
-| `src/lib/seed.ts` | better-sqlite3 | Standalone seeder script |
-| `db/schema.sql` | Old Node.js schema | Not used at runtime |
-| `supervisord.conf` | `/DataMonitor/` paths | Update paths for your setup |
+| ~~`src/lib/db.ts`~~ | better-sqlite3, schema.sql | **DELETED** — no Node.js SQLite layer remains |
+| ~~`src/lib/seed.ts`~~ | better-sqlite3 | **DELETED** — use `db/seed_databases.py` instead |
+| ~~`db/schema.sql`~~ | Old Node.js schema | **DELETED** — Python `init_db()` is the only schema |
+| `supervisord.conf` | stale paths | **FIXED** — now points to the documented project root |
 
 ---
 

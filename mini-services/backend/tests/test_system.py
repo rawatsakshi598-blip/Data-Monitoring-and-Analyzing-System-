@@ -657,11 +657,30 @@ class TestEdgeCases:
         assert resp.status_code == 200
 
     def test_sql_select_with_where(self):
-        """POST /api/sql/query with WHERE clause"""
-        resp = client.post("/api/sql/query", json={
-            "query": "SELECT * FROM Service WHERE status='active' LIMIT 5"
-        })
-        assert resp.status_code == 200
+        """POST /api/sql/query with WHERE clause (non-system scratch table)"""
+        import sqlite3
+        from index import DB_PATH
+        scratch = f"sqlwhere_test_{os.getpid()}"
+        con = sqlite3.connect(DB_PATH)
+        con.execute(f"CREATE TABLE IF NOT EXISTS {scratch} (id INTEGER, status TEXT)")
+        con.execute(
+            f"INSERT INTO {scratch} (id, status) VALUES (1, 'active'), (2, 'inactive')"
+        )
+        con.commit()
+        con.close()
+        try:
+            resp = client.post("/api/sql/query", json={
+                "query": f"SELECT * FROM {scratch} WHERE status='active' LIMIT 5"
+            })
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["success"] is True
+            assert data["rowCount"] == 1
+        finally:
+            con = sqlite3.connect(DB_PATH)
+            con.execute(f"DROP TABLE IF EXISTS {scratch}")
+            con.commit()
+            con.close()
 
     def test_search_with_empty_query(self):
         """GET /api/search?q= → empty results"""

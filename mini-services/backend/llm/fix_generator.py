@@ -62,9 +62,22 @@ def generate(rule_name: str, check_result: dict) -> dict:
     api_key = os.environ.get("LLM_API_KEY", "")
     
     if api_key:
+        table_name = (
+            check_result.get("table_name")
+            or check_result.get("tableName")
+            or "unknown"
+        )
+        failures = (
+            check_result.get("failures")
+            or check_result.get("failed_samples")
+            or check_result.get("failedSamples")
+            or []
+        )
         user_prompt = FIX_USER.format(
+            table_name=table_name,
             rule_name=rule_name,
             check_result=json.dumps(check_result),
+            failures=json.dumps(failures[:20]),
         )
         response = call_llm(FIX_SYSTEM, user_prompt, temperature=0.3)
         if response:
