@@ -94,6 +94,17 @@ def now_iso():
     return datetime.utcnow().isoformat() + "Z"
 
 
+def _db_value(v):
+    """Coerce a JSON payload value to a SQLite-bindable scalar.
+
+    dict/list values (e.g. connectionInfo objects) crash aiosqlite binds;
+    store them as JSON strings instead.
+    """
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return v
+    return safe_json_dumps(v)
+
+
 def days_ago_iso(n):
     return (datetime.utcnow() - timedelta(days=n)).isoformat() + "Z"
 
@@ -2243,7 +2254,7 @@ async def create_dataset(request: Request):
                     body.get("name"),
                     body.get("description"),
                     body.get("type", "postgresql"),
-                    body.get("connectionInfo"),
+                    _db_value(body.get("connectionInfo")),
                     body.get("status", "active"),
                     body.get("rowCount", 0),
                     body.get("columnCount", 0),
@@ -2292,7 +2303,7 @@ async def update_dataset(did: str, request: Request):
                 ):
                     await db.execute(
                         f'UPDATE Dataset SET "{k}"=?, updatedAt=? WHERE id=?',
-                        (v, now, did),
+                        (_db_value(v), now, did),
                     )
             return {"message": "Updated", "id": did}
     except Exception as e:

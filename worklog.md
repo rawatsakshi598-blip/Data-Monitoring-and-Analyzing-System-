@@ -82,3 +82,23 @@ Stage Summary:
 - Every frontend view is reachable in the sidebar and renders without client-side crashes
 - Statistical tests work end-to-end from the UI with the frontend's payload contract
 - Full battery green: flows 51/51, pytest 662/662, tsc clean, 26/26 views error-free in browser
+
+---
+Task ID: 4
+Agent: Main
+Task: Full feature audit — verify every feature works, fix what's broken without breaking others
+
+Work Log:
+- Swept all 50 GET endpoints via openapi.json — 0 errors (no 5xx)
+- Built a 92-check end-to-end feature suite covering every feature area with the REAL frontend contracts (ingest multipart, run-check ruleId, nl-rule prompt/datasetId, transforms canonical names, SQL database=uploaded_data param) — 92/92 PASS after fixes
+- Fixed real bug: POST/PUT /api/datasets crashed with 500 ("Error binding parameter 5: type 'dict' is not supported") when connectionInfo was an object — added _db_value() coercion helper (dict/list → JSON string, scalars pass through); applied to both handlers
+- Verified 6 other dynamic UPDATE loops (services/rules/pipelines/schedules) — all only allow scalar fields, safe
+- Browser click-through of all 26 views via sidebar — 0 page errors, 0 crashes (one-time React key-prop dev warning on first nav, not reproducible)
+- Interactive browser spot-checks: SQL Playground executed a real GROUP BY query (4 rows, 9.5ms), Auto-EDA generated a full report with real correlation insights, Copilot Auto-Analyze analyzed a table and answered correctly
+- Regression after fix: pytest 662/662, tsc --noEmit clean, endpoint sweep 0 errors, feature suite 92/92
+- Cleaned all test residue (featuretest table from uploaded_data.db + registry) and restored db/*.db binaries to committed state
+
+Stage Summary:
+- One real backend bug found and fixed (dataset connectionInfo dict-bind 500)
+- Every other feature verified working end-to-end: ingest, profile, EDA, ML readiness, forecasting, rules, checks, statistical tests, transforms, copilot, AI endpoints, SQL playground, governance CRUD, datasets, connectors, schedules, pipelines, auto-fix, alerts
+- All green: 92/92 feature checks, 662/662 pytest, tsc clean, 50/50 GET endpoints, 26/26 views render error-free
