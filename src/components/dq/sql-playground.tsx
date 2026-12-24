@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import {
   Code, Play, Clock, Database, ChevronRight, ChevronDown,
   RefreshCw, AlertCircle, Search, X, Table2, Loader2,
-  Sparkles, Send, Wand2, Eye,
+  Sparkles, Send, Wand2, Eye, GraduationCap, BookOpen,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -100,6 +100,16 @@ export default function SQLPlaygroundView() {
   const [aiGenerating, setAiGenerating] = useState(false)
   const [aiExplanation, setAiExplanation] = useState<string | null>(null)
   const [aiMethod, setAiMethod] = useState<string>('')
+
+  // SQL Explainer state (learning aid for freshers)
+  const [explaining, setExplaining] = useState(false)
+  const [explanation, setExplanation] = useState<{
+    explanation: string
+    concepts: string[]
+    result_shape: string
+    steps: { clause: string; what: string }[]
+    generationMethod: string
+  } | null>(null)
 
   // Search within tables
   const [tableSearch, setTableSearch] = useState('')
@@ -243,6 +253,30 @@ export default function SQLPlaygroundView() {
       setAiGenerating(false)
     }
   }, [nlQuestion, selectedDb])
+
+  const handleExplain = useCallback(async () => {
+    if (!query.trim()) return
+    setExplaining(true)
+    setExplanation(null)
+
+    try {
+      const res = await fetch('/api/sql/explain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql: query.trim() }),
+      })
+      const data = await res.json()
+      if (data.error) {
+        setError(data.error)
+      } else {
+        setExplanation(data)
+      }
+    } catch {
+      setError('Failed to connect to backend for SQL explanation.')
+    } finally {
+      setExplaining(false)
+    }
+  }, [query])
 
   const loadTablePreview = useCallback(async (tableName: string) => {
     if (!selectedDb) return
@@ -655,6 +689,17 @@ export default function SQLPlaygroundView() {
                 {executing ? 'Running...' : 'Execute'}
               </Button>
               <Button
+                size="sm"
+                variant="outline"
+                className="gap-1 text-xs border-violet-300 text-violet-700 hover:bg-violet-50"
+                onClick={handleExplain}
+                disabled={explaining || !query.trim()}
+                title="Explain this SQL query step-by-step in plain English"
+              >
+                {explaining ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BookOpen className="h-3.5 w-3.5" />}
+                {explaining ? 'Explaining...' : 'Explain SQL'}
+              </Button>
+              <Button
                 variant="outline"
                 size="sm"
                 className="gap-1 text-xs"
@@ -664,6 +709,68 @@ export default function SQLPlaygroundView() {
               </Button>
             </div>
           </div>
+
+          {/* SQL Explanation panel (learning aid) */}
+          {explanation && (
+            <div className="mt-2 rounded-lg border border-violet-200 bg-violet-50/60 p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4 text-violet-600" />
+                  <span className="text-sm font-semibold text-violet-800">Query Explained (like a mentor would)</span>
+                  <Badge
+                    variant="secondary"
+                    className={`text-[10px] ${explanation.generationMethod === 'llm' ? 'bg-violet-100 text-violet-700 border-violet-200' : 'bg-slate-100 text-slate-500'}`}
+                  >
+                    {explanation.generationMethod === 'llm' ? 'AI Mentor' : 'Structural Analysis'}
+                  </Badge>
+                </div>
+                <button
+                  onClick={() => setExplanation(null)}
+                  className="text-violet-400 hover:text-violet-600"
+                  aria-label="Close explanation"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{explanation.explanation}</p>
+
+              {explanation.steps && explanation.steps.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-slate-500 mb-1">Execution order (how SQL actually runs):</p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {explanation.steps.map((s, i) => (
+                      <span key={s.clause} className="inline-flex items-center gap-1">
+                        <Badge variant="outline" className="text-[10px] font-mono bg-white" title={s.what}>
+                          {i + 1}. {s.clause}
+                        </Badge>
+                        {i < explanation.steps.length - 1 && <ChevronRight className="h-3 w-3 text-violet-300" />}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {explanation.concepts && explanation.concepts.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-slate-500 mb-1">SQL concepts used (hover for definitions where available):</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {explanation.concepts.map((c) => (
+                      <Badge key={c} variant="secondary" className="text-[10px] bg-white border border-violet-100 text-violet-700 whitespace-normal text-left">
+                        {c}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {explanation.result_shape && (
+                <div className="mt-3 flex items-start gap-2 rounded-md bg-white border border-violet-100 p-2.5">
+                  <Eye className="h-3.5 w-3.5 text-violet-500 shrink-0 mt-0.5" />
+                  <p className="text-xs text-slate-600">{explanation.result_shape}</p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* History dropdown */}
           {showHistory && queryHistory.length > 0 && (

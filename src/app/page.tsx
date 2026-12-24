@@ -27,6 +27,7 @@ import {
   Network,
   AlertTriangle,
   BookOpen,
+  GraduationCap,
 } from 'lucide-react'
 import { useAppStore, type ViewType } from '@/lib/store'
 import { Sidebar } from '@/components/dq/sidebar'
@@ -59,6 +60,7 @@ const Lineage = React.lazy(() => import('@/components/dq/lineage'))
 const Anomalies = React.lazy(() => import('@/components/dq/anomalies'))
 const DatasetsView = React.lazy(() => import('@/components/dq/datasets'))
 const Glossary = React.lazy(() => import('@/components/dq/governance'))
+const LearningHub = React.lazy(() => import('@/components/dq/learning-hub'))
 
 const viewConfig: Record<ViewType, { label: string; icon: React.ReactNode }> = {
   overview: { label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -87,6 +89,7 @@ const viewConfig: Record<ViewType, { label: string; icon: React.ReactNode }> = {
   lineage: { label: 'Lineage', icon: <Network className="h-4 w-4" /> },
   anomalies: { label: 'Anomalies', icon: <AlertTriangle className="h-4 w-4" /> },
   glossary: { label: 'Glossary', icon: <BookOpen className="h-4 w-4" /> },
+  'learning-hub': { label: 'Learning Hub', icon: <GraduationCap className="h-4 w-4" /> },
 }
 
 function ViewRenderer({ view }: { view: ViewType }) {
@@ -143,6 +146,8 @@ function ViewRenderer({ view }: { view: ViewType }) {
       return <Anomalies />
     case 'glossary':
       return <Glossary />
+    case 'learning-hub':
+      return <LearningHub />
     default:
       return <Overview />
   }

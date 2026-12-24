@@ -35,6 +35,7 @@ import {
   AlertTriangle,
   BookOpen,
   Scale,
+  GraduationCap,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppStore, type ViewType } from '@/lib/store'
@@ -122,6 +123,14 @@ const categories: NavCategory[] = [
       { label: 'Data Contracts', view: 'contracts', icon: <FileCheck className="h-4 w-4" /> },
       { label: 'Lineage', view: 'lineage', icon: <Network className="h-4 w-4" /> },
       { label: 'Glossary', view: 'glossary', icon: <BookOpen className="h-4 w-4" /> },
+    ],
+  },
+  {
+    id: 'learning',
+    label: 'Learning',
+    icon: <GraduationCap className="h-3.5 w-3.5" />,
+    items: [
+      { label: 'Learning Hub', view: 'learning-hub', icon: <GraduationCap className="h-4 w-4" /> },
     ],
   },
   {

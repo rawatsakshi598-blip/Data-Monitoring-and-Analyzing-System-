@@ -7767,8 +7767,168 @@ Generate a SQLite SQL query that answers this question. Respond with ONLY valid 
 
 
 # ═══════════════════════════════════════════════
-# ADDITIONAL MISSING ENDPOINTS
+# SQL QUERY EXPLAINER (fresher learning aid)
 # ═══════════════════════════════════════════════
+
+SQL_EXPLAIN_SYSTEM = """You are a patient SQL mentor teaching a first-year data analyst. Explain SQL queries in plain English.
+
+RULES:
+1. Break the query into logical steps (FROM → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT) and explain what each part does
+2. Define every SQL keyword/concept used (e.g. JOIN, GROUP BY, HAVING, subquery, window function) in one beginner-friendly sentence
+3. Point out common mistakes beginners make with these constructs, when relevant
+4. Describe what the result table will look like (columns + one example row)
+5. Keep the total explanation under 250 words, friendly and encouraging
+
+RESPONSE FORMAT — respond with ONLY valid JSON:
+{"explanation": "step-by-step plain-English walkthrough", "concepts": ["JOIN", "GROUP BY"], "result_shape": "columns + example row description"}
+
+DO NOT wrap the JSON in markdown code blocks. DO NOT add any text before or after the JSON."""
+
+
+@app.post("/api/sql/explain")
+async def explain_sql_query(request: Request):
+    """Explain a SQL query in plain English for learning purposes."""
+    try:
+        body = await request.json()
+        sql = (body.get("sql") or "").strip()
+        if not sql:
+            return JSONResponse(status_code=400, content={"error": "sql is required"})
+
+        # Always run the local static analyzer (no LLM needed)
+        analysis = _static_sql_analysis(sql)
+
+        from llm.client import _get_providers
+
+        if not _get_providers():
+            return {
+                "explanation": analysis["summary"],
+                "concepts": analysis["concepts"],
+                "result_shape": analysis["result_shape"],
+                "steps": analysis["steps"],
+                "generationMethod": "static",
+            }
+
+        from llm.client import call_llm, extract_json
+
+        user_prompt = f"""Explain this SQL query for a data-analyst fresher:
+
+```sql
+{sql}
+```"""
+
+        response = call_llm(SQL_EXPLAIN_SYSTEM, user_prompt, temperature=0.2, max_tokens=1500)
+
+        if response:
+            data = extract_json(response)
+            if data and isinstance(data, dict) and data.get("explanation"):
+                concepts = data.get("concepts") or analysis["concepts"]
+                if isinstance(concepts, str):
+                    concepts = [c.strip() for c in concepts.split(",") if c.strip()]
+                return {
+                    "explanation": data["explanation"],
+                    "concepts": concepts,
+                    "result_shape": data.get("result_shape") or analysis["result_shape"],
+                    "steps": analysis["steps"],
+                    "generationMethod": "llm",
+                }
+
+        # LLM responded without valid JSON — serve static analysis with note
+        return {
+            "explanation": analysis["summary"],
+            "concepts": analysis["concepts"],
+            "result_shape": analysis["result_shape"],
+            "steps": analysis["steps"],
+            "generationMethod": "static",
+            "note": "LLM explanation unavailable; showing structural analysis.",
+        }
+
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+def _static_sql_analysis(sql: str) -> dict:
+    """Keyword-based structural analysis of a SQL query (works without LLM)."""
+    import re as _re
+
+    upper = sql.upper()
+    steps = []
+    concepts = []
+    notes = []
+
+    order_of_ops = [
+        ("WITH", "Defines a CTE (named temporary result) that later steps can reference like a table"),
+        ("FROM", "Chooses the main table(s) the query reads from"),
+        ("JOIN", "Combines rows from two tables using a matching column"),
+        ("WHERE", "Filters individual rows before grouping"),
+        ("GROUP BY", "Collapses rows into one per group (e.g. per city)"),
+        ("HAVING", "Filters groups after aggregation (unlike WHERE, can use SUM/COUNT)"),
+        ("SELECT", "Picks which columns/expressions appear in the result"),
+        ("ORDER BY", "Sorts the final result"),
+        ("LIMIT", "Keeps only the first N rows"),
+    ]
+    for kw, desc in order_of_ops:
+        if _re.search(rf"\b{kw}\b", upper):
+            steps.append({"clause": kw, "what": desc})
+            if kw in ("JOIN", "GROUP BY", "HAVING", "WITH") or kw == "ORDER BY" and False:
+                concepts.append(kw)
+
+    # JOIN types
+    join_types = []
+    for jt in ("LEFT JOIN", "RIGHT JOIN", "INNER JOIN", "FULL JOIN", "CROSS JOIN"):
+        if jt in upper:
+            join_types.append(jt)
+    if "JOIN" in upper and not join_types:
+        join_types.append("JOIN")
+        concepts.append("JOIN")
+    for jt in join_types:
+        if jt not in concepts:
+            concepts.append(jt)
+
+    # Aggregations
+    agg_funcs = [f for f in ("COUNT", "SUM", "AVG", "MIN", "MAX") if _re.search(rf"\b{f}\s*\(", upper)]
+    for f in agg_funcs:
+        if f not in concepts:
+            concepts.append(f)
+    if agg_funcs:
+        notes.append(f"Aggregations used: {', '.join(agg_funcs)} — these collapse many rows into one value per group.")
+
+    # Subqueries
+    if upper.count("SELECT") > 1:
+        concepts.append("SUBQUERY")
+        notes.append("Contains a nested (sub)query — its result is used inside the outer query.")
+
+    # Window functions
+    if _re.search(r"\bOVER\s*\(", upper):
+        concepts.append("WINDOW FUNCTION")
+        notes.append("Uses a window function (OVER ...) — aggregates without collapsing rows.")
+
+    # DISTINCT
+    if _re.search(r"\bDISTINCT\b", upper):
+        concepts.append("DISTINCT")
+        notes.append("DISTINCT removes duplicate rows from the result.")
+
+    # Write safety note
+    if _re.search(r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE)\b", upper):
+        notes.append("⚠ This query modifies data (write operation), it is not a plain read.")
+
+    # Result shape guess
+    cols_m = _re.search(r"\bSELECT\s+(.*?)\s*\bFROM\b", sql, _re.IGNORECASE | _re.DOTALL)
+    select_cols = cols_m.group(1).strip() if cols_m else "*"
+    n_select = 1 if select_cols == "*" else len([c for c in select_cols.split(",") if c.strip()])
+    steps_text = " → ".join(s["clause"] for s in steps) if steps else "simple SELECT"
+    summary = (
+        f"This query runs in these stages: {steps_text}. "
+        + (" ".join(notes) + " " if notes else "")
+        + f"The result is a table with roughly {n_select} column(s) showing the selected data."
+    )
+    result_shape = f"A table with ~{n_select} column(s); each row is one result of the {steps[-1]['clause'].lower() if steps else 'select'} stage."
+
+    return {
+        "summary": summary.strip(),
+        "concepts": concepts or ["SELECT"],
+        "result_shape": result_shape,
+        "steps": steps,
+    }
 
 
 @app.get("/api/anomaly")

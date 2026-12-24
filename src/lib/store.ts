@@ -27,6 +27,7 @@ export type ViewType =
   | 'lineage'
   | 'anomalies'
   | 'glossary'
+  | 'learning-hub'
 
 interface AppState {
   currentView: ViewType
