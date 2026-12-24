@@ -102,3 +102,23 @@ Stage Summary:
 - One real backend bug found and fixed (dataset connectionInfo dict-bind 500)
 - Every other feature verified working end-to-end: ingest, profile, EDA, ML readiness, forecasting, rules, checks, statistical tests, transforms, copilot, AI endpoints, SQL playground, governance CRUD, datasets, connectors, schedules, pipelines, auto-fix, alerts
 - All green: 92/92 feature checks, 662/662 pytest, tsc clean, 50/50 GET endpoints, 26/26 views render error-free
+
+---
+Task ID: 5
+Agent: Main
+Task: Diagnose user-reported error "'tee' is not recognized" on Windows
+
+Work Log:
+- OCR'd the user screenshot: `npm run dev` fails with "'tee' is not recognized as an internal or external command" in PowerShell on Windows
+- Root cause: package.json dev script was `next dev -p 3000 2>&1 | tee dev.log` — `tee` is a Unix-only command, absent on Windows; npm runs scripts through cmd.exe so the pipe fails before Next.js ever starts
+- Same class of bug in two more scripts: `build` used `cp -r` (Unix-only), `start` used `NODE_ENV=production bun ... | tee server.log` (Unix env-var syntax + tee; also hard-required bun)
+- Fix (cross-platform, no new deps):
+  - dev: `next dev -p 3000`
+  - build: `next build && node scripts/postbuild.mjs` (new postbuild.mjs copies .next/static + public into .next/standalone via node:fs cpSync — no-op when standalone output absent)
+  - start: `next start -p 3000`
+- Verified in a fresh clone: bun install OK; `npm run dev` boots and serves 200 (Ready in 692ms); backend + frontend→/api/stats proxy 200; postbuild.mjs behaves correctly with and without standalone output; tsc --noEmit clean
+- Updated PROJECT_OVERVIEW.md file tree (dev.log entry → scripts/postbuild.mjs)
+
+Stage Summary:
+- Windows-blocking startup error fixed at the repo level; user pulls the commit and `npm run dev` works on Windows
+- Dev/build/start scripts now cross-platform; log-file convenience (tee) intentionally dropped for portability

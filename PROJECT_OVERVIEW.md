@@ -240,7 +240,7 @@ LLM_MODEL=gpt-4o-mini
 ├── backend.log                       # Python backend log
 ├── backend.pid                       # Python backend PID file
 ├── frontend.pid                      # Next.js frontend PID file
-├── dev.log                           # Development log
+├── scripts/postbuild.mjs             # Cross-platform postbuild copy (Windows-safe)
 │
 ├── db/                               # Database directory
 │   ├── seed_databases.py             # Seeds cities.db, sales.db, hr.db, custom.db
