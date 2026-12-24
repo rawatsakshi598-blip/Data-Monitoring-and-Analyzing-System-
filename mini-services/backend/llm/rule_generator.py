@@ -360,9 +360,11 @@ def _llm_generate(
 def generate(
     prompt: str, dataset_id: str, table_name: str = "", columns_info: str = ""
 ) -> dict:
-    api_key = os.environ.get("LLM_API_KEY", "")
+    # Try the LLM first when any provider is configured (env key OR the
+    # sandbox z-ai bridge); fall back to keyword matching on failure.
+    from llm.client import _get_providers
 
-    if api_key:
+    if _get_providers():
         result = _llm_generate(prompt, dataset_id, table_name, columns_info)
         if result:
             return result

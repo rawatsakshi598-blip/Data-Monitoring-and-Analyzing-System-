@@ -82,3 +82,8 @@ frontend.pid
 
 # Runtime state
 data/schedules.json
+
+# seeded playground databases (regenerate via db/seed_databases.py)
+db/cities.db
+db/hr.db
+db/sales.db

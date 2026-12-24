@@ -65,14 +65,21 @@ def get_llm_status() -> dict:
     for i in range(1, 6):
         if os.environ.get(f"LLM_FALLBACK_{i}_API_KEY", ""):
             fallbacks += 1
+    # The sandbox z-ai SDK bridge is a valid provider too (used when no env key)
+    bridge = False
+    try:
+        from llm.client import _get_providers
+
+        names = [p["name"] for p in _get_providers()]
+        bridge = "zai_sdk" in names
+    except Exception:
+        pass
     return {
-        "configured": LLM_ENABLED,
+        "configured": LLM_ENABLED or bridge,
         "provider": (
-            LLM_BASE_URL.split("//")[1].split(".")[0]
-            if "://" in LLM_BASE_URL
-            else "custom"
+            "zai" if bridge and not LLM_ENABLED else (LLM_BASE_URL.split("//")[1].split(".")[0] if "://" in LLM_BASE_URL else "custom")
         ),
-        "model": LLM_MODEL,
+        "model": "glm-4-plus" if bridge and not LLM_ENABLED else LLM_MODEL,
         "fallbacks": fallbacks,
-        "total_providers": (1 if LLM_ENABLED else 0) + fallbacks,
+        "total_providers": (1 if (LLM_ENABLED or bridge) else 0) + fallbacks,
     }

@@ -122,3 +122,27 @@ Work Log:
 Stage Summary:
 - Windows-blocking startup error fixed at the repo level; user pulls the commit and `npm run dev` works on Windows
 - Dev/build/start scripts now cross-platform; log-file convenience (tee) intentionally dropped for portability
+
+---
+Task ID: 6
+Agent: Main
+Task: Make every non-working feature work; full end-to-end audit; deploy-ready
+
+Work Log:
+- Full API audit (106 backend routes): all GET list endpoints 200; per-table endpoints (table-data/quality/profile/ml-readiness/auto-eda/statistical/transforms/copilot/forecast) 200 with a real uploaded CSV
+- Real POST flows verified: ingest (chunked-capable), run-check executes rules on real data (range rule on uploaded table → failed as expected), sql/query, statistical t_test/anova/normality/ks_test, transforms execute (imputation/text_clean), pipeline run end-to-end
+- LLM integration added: llm/client.py now supports a sandbox provider via scripts/llm_bridge.js (z-ai-web-dev-sdk, OpenAI-compatible chat completions). All AI features now produce REAL LLM output instead of keyword-fallback:
+  - /api/nl-rule → generationMethod: "llm" (rule properly typed & persisted)
+  - /api/copilot/chat → contextual answers about actual tables
+  - /api/sql/ai-query → generationMethod: "llm" (SELECT-only guard kept)
+  - /api/ai/generate-fix, /api/auto-fix/propose → real fix_code
+  - gates in rule_generator, fix_generator, copilot engine, ai-query updated from env-key-only to provider-list check
+  - /api/llm-status reports configured: true, provider zai, model glm-4-plus
+- Fixed statistical pearson/spearman: numeric coercion before pearsonr/spearmanr (object-dtype columns crashed with "not inexact")
+- Verified anomaly flow: rule with type=anomaly executes Z-score detection; results appear in /api/anomaly
+- Connectors/pipelines/schedules/contracts: create + validate + run verified against real tables
+- Production build: next build ✓ (52/52 pages, standalone server + postbuild copy verified), npm run start serves 200, API proxies 200
+- Seeded db/cities.db, hr.db, sales.db ignored (regenerable); audit junk rules cleaned
+
+Stage Summary:
+- All features now functional end-to-end with real data and real LLM

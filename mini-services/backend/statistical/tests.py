@@ -179,6 +179,10 @@ class StatisticalTestsEngine:
         if not col1 or not col2:
             return {"success": False, "error": "Provide column1 and column2"}
         d = df[[col1, col2]].dropna()
+        # Coerce to numeric — object-dtype columns (parsed as strings) crash pearsonr
+        d = d.apply(pd.to_numeric, errors="coerce").dropna()
+        if len(d) < 2:
+            return {"success": False, "error": "Need at least 2 numeric rows"}
         corr, p_value = pearsonr(d[col1], d[col2])
         strength = ("very_strong" if abs(corr) > 0.9 else "strong" if abs(corr) > 0.7
                     else "moderate" if abs(corr) > 0.5 else "weak" if abs(corr) > 0.3 else "very_weak")
@@ -196,6 +200,9 @@ class StatisticalTestsEngine:
         if not col1 or not col2:
             return {"success": False, "error": "Provide column1 and column2"}
         d = df[[col1, col2]].dropna()
+        d = d.apply(pd.to_numeric, errors="coerce").dropna()
+        if len(d) < 2:
+            return {"success": False, "error": "Need at least 2 numeric rows"}
         corr, p_value = spearmanr(d[col1], d[col2])
         return {
             "success": True, "test_type": "spearman",

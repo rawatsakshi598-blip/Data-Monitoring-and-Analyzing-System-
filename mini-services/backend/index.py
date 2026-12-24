@@ -7532,9 +7532,10 @@ async def ai_nl_to_sql(request: Request):
                 status_code=400, content={"error": "question is required"}
             )
 
-        # Check if LLM is available
-        api_key = os.environ.get("LLM_API_KEY", "")
-        if not api_key:
+        # Check if LLM is available (env key OR sandbox z-ai bridge)
+        from llm.client import _get_providers
+
+        if not _get_providers():
             # Fallback to keyword-based generation
             result = _keyword_nl2sql(question, database or "custom")
             return result

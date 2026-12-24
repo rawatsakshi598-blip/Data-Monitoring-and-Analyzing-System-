@@ -59,9 +59,9 @@ def _template_fix(rule_name: str, check_result: dict) -> dict:
 
 
 def generate(rule_name: str, check_result: dict) -> dict:
-    api_key = os.environ.get("LLM_API_KEY", "")
-    
-    if api_key:
+    from llm.client import _get_providers
+
+    if _get_providers():
         table_name = (
             check_result.get("table_name")
             or check_result.get("tableName")

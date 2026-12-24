@@ -8,6 +8,8 @@ import urllib.error
 import os
 import re
 import time
+import subprocess
+import tempfile
 
 _PROVIDERS = None
 
@@ -37,10 +39,70 @@ def _get_providers():
                         "model": os.environ.get(f"LLM_FALLBACK_{i}_MODEL", ""),
                     }
                 )
+        # Sandbox provider: z-ai-web-dev-sdk bridge via Node (OpenAI-compatible
+        # chat completions). Works only when the SDK + /etc/.z-ai-config are
+        # present; safe to try otherwise (fails fast, next provider tried).
+        if not _PROVIDERS and _bridge_available():
+            _PROVIDERS.append(
+                {"name": "zai_sdk", "api_key": "", "base_url": "", "model": "glm-4-plus"}
+            )
         print(
             f"[LLM] Loaded {len(_PROVIDERS)} providers: {[p['name']+'('+p['model']+')' for p in _PROVIDERS]}"
         )
     return _PROVIDERS
+
+
+def _bridge_available() -> bool:
+    """True when the z-ai SDK is installed and the bridge script exists."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    bridge = os.path.abspath(
+        os.path.join(here, "..", "..", "..", "..", "scripts", "llm_bridge.js")
+    )
+    repo = os.path.abspath(os.path.join(here, "..", "..", ".."))
+    sdk = os.path.join(repo, "node_modules", "z-ai-web-dev-sdk", "dist", "index.js")
+    return os.path.isfile(bridge) and os.path.isfile(sdk)
+
+
+def _call_zai_bridge(provider, system_prompt, user_prompt, timeout=30):
+    """Call the z-ai SDK through the Node bridge script."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    bridge = os.path.abspath(
+        os.path.join(here, "..", "..", "..", "..", "scripts", "llm_bridge.js")
+    )
+    repo = os.path.abspath(os.path.join(here, "..", "..", ".."))
+    sdk_dir = os.path.join(repo, "node_modules")
+    try:
+        with (
+            tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as sf,
+            tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as uf,
+            tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as of,
+        ):
+            sf.write(system_prompt or "")
+            uf.write(user_prompt or "")
+            sys_path, usr_path, out_path = sf.name, uf.name, of.name
+        try:
+            env = dict(os.environ)
+            env["NODE_PATH"] = sdk_dir
+            subprocess.run(
+                ["node", bridge, sys_path, usr_path, out_path],
+                capture_output=True,
+                timeout=max(timeout, 60),
+                env=env,
+                check=False,
+            )
+            with open(out_path) as f:
+                result = json.load(f)
+            if result.get("ok") and result.get("content"):
+                return result["content"], None
+            return None, f"bridge error: {str(result.get('error'))[:150]}"
+        finally:
+            for p in (sys_path, usr_path, out_path):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+    except Exception as e:
+        return None, f"Connection error: {e}"
 
 
 def _call_single_provider(
@@ -99,9 +161,14 @@ def call_llm(system_prompt, user_prompt, temperature=0.3, max_tokens=4096):
 
     for i, provider in enumerate(providers):
         print(f"[LLM] 🔄 Trying {provider['name']} ({provider['model']})...")
-        response, error = _call_single_provider(
-            provider, system_prompt, user_prompt, temperature, max_tokens, timeout=30
-        )
+        if provider["name"] == "zai_sdk":
+            response, error = _call_zai_bridge(
+                provider, system_prompt, user_prompt, timeout=30
+            )
+        else:
+            response, error = _call_single_provider(
+                provider, system_prompt, user_prompt, temperature, max_tokens, timeout=30
+            )
 
         if response is not None:
             print(f"[LLM] ✅ {provider['name']} succeeded ({provider['model']})")

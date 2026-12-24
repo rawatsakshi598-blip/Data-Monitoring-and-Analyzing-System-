@@ -677,7 +677,11 @@ class CopilotEngine:
     """
 
     def __init__(self):
-        self._llm_available = bool(os.environ.get("LLM_API_KEY", ""))
+        try:
+            from llm.client import _get_providers
+            self._llm_available = bool(_get_providers())
+        except Exception:
+            self._llm_available = bool(os.environ.get("LLM_API_KEY", ""))
 
     def chat(self, message: str, table_context: Optional[dict] = None) -> dict:
         """Main chat endpoint.
