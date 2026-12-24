@@ -3503,6 +3503,7 @@ async def execute_transform(request: Request):
 
         # Resolve table name to UUID if needed
         resolved_id = table_id
+        table_name = table_id
         try:
             async with get_db() as db:
                 tbl = await query_one(
@@ -3515,6 +3516,7 @@ async def execute_transform(request: Request):
                     )
                 if tbl:
                     resolved_id = tbl["id"]
+                    table_name = tbl["name"]
         except Exception:
             pass
 
@@ -3702,6 +3704,7 @@ async def execute_transform_batch(request: Request):
 
         # Resolve table name to UUID if needed
         resolved_id = table_id
+        table_name = table_id
         try:
             async with get_db() as db:
                 tbl = await query_one(
@@ -3713,6 +3716,7 @@ async def execute_transform_batch(request: Request):
                     )
                 if tbl:
                     resolved_id = tbl["id"]
+                    table_name = tbl["name"]
         except Exception:
             pass
 
