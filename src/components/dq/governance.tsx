@@ -33,6 +33,29 @@ export default function Governance() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'tags' | 'glossary'>('tags')
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+
+  const handleAdd = async () => {
+    if (!name.trim()) return
+    const url = activeTab === 'tags' ? '/api/tags' : '/api/glossary'
+    const body = activeTab === 'tags'
+      ? { name: name.trim(), displayName: name.trim(), description }
+      : { name: name.trim(), definition: description, description }
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (res.ok) {
+        setTags(await (await fetch('/api/tags')).json().catch(() => []))
+        setTerms(await (await fetch('/api/glossary')).json().catch(() => []))
+        setName(''); setDescription(''); setAddDialogOpen(false)
+      }
+    } catch { /* backend unavailable */ }
+  }
 
   useEffect(() => {
     Promise.all([
@@ -73,7 +96,7 @@ export default function Governance() {
             {tags.length} tags &middot; {terms.length} glossary terms
           </p>
         </div>
-        <Button>
+        <Button onClick={() => setAddDialogOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
           Add {activeTab === 'tags' ? 'Tag' : 'Term'}
         </Button>
@@ -182,6 +205,23 @@ export default function Governance() {
           </CardContent>
         </Card>
       )}
+
+      {addDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setAddDialogOpen(false)}>
+          <Card className="w-96 bg-white" onClick={undefined}>
+            <CardContent className="p-5 space-y-3">
+              <h3 className="font-semibold">Add {activeTab === 'tags' ? 'Tag' : 'Glossary Term'}</h3>
+              <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input placeholder={activeTab === 'tags' ? 'Description' : 'Definition'} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setAddDialogOpen(false)}>Cancel</Button>
+                <Button size="sm" onClick={handleAdd}>Save</Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }
+

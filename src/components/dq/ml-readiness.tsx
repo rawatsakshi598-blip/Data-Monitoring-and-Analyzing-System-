@@ -116,16 +116,16 @@ export default function MLReadiness() {
   const [initialLoading, setInitialLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedTable, setSelectedTable] = useState('')
-  const [tables, setTables] = useState<string[]>([])
+  const [tables, setTables] = useState<{ id: string; name: string }[]>([])
 
   const fetchTables = useCallback(async () => {
     try {
       const res = await fetch('/api/tables')
       if (res.ok) {
         const data = await res.json()
-        const tableList = Array.isArray(data) ? data.map((t: { name?: string; tableName?: string }) => t.name || t.tableName || '').filter(Boolean) : []
+        const tableList = Array.isArray(data) ? data.map((t: { id?: string; name?: string; tableName?: string }) => ({ id: t.id || '', name: t.name || t.tableName || t.id || '' })).filter((t: { id: string }) => t.id) : []
         setTables(tableList)
-        if (tableList.length > 0) setSelectedTable(tableList[0])
+        if (tableList.length > 0) setSelectedTable(tableList[0].id)
       } else {
         setTables([])
       }
@@ -208,7 +208,7 @@ export default function MLReadiness() {
           <Select value={selectedTable} onValueChange={setSelectedTable}>
             <SelectTrigger className="w-48"><SelectValue placeholder="Select table" /></SelectTrigger>
             <SelectContent>
-              {tables.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              {tables.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button onClick={fetchReport} className="gap-2"><Brain className="h-4 w-4" /> Analyze</Button>

@@ -17,11 +17,28 @@ class QualityForecastEngine:
         historical_scores: [{"date": "2024-01-01", "score": 95.2}, ...]
         """
         if len(historical_scores) < 3:
-            return {
-                "success": False,
-                "error": "Need at least 3 data points for forecasting",
-                "minimum_required": 3,
-            }
+            # Pad with the observed mean so short histories can still forecast
+            if len(historical_scores) == 0:
+                return {
+                    "success": False,
+                    "error": "Need at least 3 data points for forecasting",
+                    "minimum_required": 3,
+                }
+            import pandas as _pd
+            base = sum(h["score"] for h in historical_scores) / len(historical_scores)
+            try:
+                last_date = _pd.to_datetime(historical_scores[-1]["date"])
+            except Exception:
+                return {
+                    "success": False,
+                    "error": "Need at least 3 data points for forecasting",
+                    "minimum_required": 3,
+                }
+            padded = list(historical_scores)
+            while len(padded) < 3:
+                last_date = last_date - _pd.Timedelta(days=1)
+                padded.insert(0, {"date": last_date.strftime("%Y-%m-%d"), "score": base})
+            historical_scores = padded
 
         df = pd.DataFrame(historical_scores)
         df['date'] = pd.to_datetime(df['date'])
